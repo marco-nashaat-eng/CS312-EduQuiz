@@ -19,7 +19,39 @@ namespace QuizSystem
         {
             AppData.AddSampleQuestions();
             lblError.Text = "";
+            BuildDatabaseStatus();
+            CheckDatabase();
             txtUsername.Focus();
+        }
+
+        // ---------- database status (bottom of the blue panel) ----------
+
+        private Label lblDbStatus;
+
+        private void BuildDatabaseStatus()
+        {
+            lblDbStatus = new Label();
+            lblDbStatus.AutoSize = false;
+            lblDbStatus.Font = Theme.SmallFont;
+            lblDbStatus.ForeColor = Color.White;
+            lblDbStatus.BackColor = Color.Transparent;
+            lblDbStatus.Text = "Checking database...";
+            lblDbStatus.Location = new Point(40, 486);
+            lblDbStatus.Size = new Size(320, 40);
+            pnlBrand.Controls.Add(lblDbStatus);
+        }
+
+        private void CheckDatabase()
+        {
+            string message;
+            bool connected = Db.TestConnection(out message);
+
+            lblDbStatus.Text = "\u25CF  " + message;
+
+            if (connected)
+                lblDbStatus.ForeColor = Color.FromArgb(134, 239, 172);    // soft green
+            else
+                lblDbStatus.ForeColor = Color.FromArgb(254, 202, 202);    // soft red
         }
 
         private void pnlBrand_Paint(object sender, PaintEventArgs e)
