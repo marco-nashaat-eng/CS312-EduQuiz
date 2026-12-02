@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Configuration;
 using Microsoft.Data.SqlClient;
 
@@ -89,9 +89,32 @@ namespace QuizSystem
 
                 case 2627:    // duplicate PRIMARY KEY / UNIQUE
                 case 2601:
+                    // the message names the constraint that was broken
+                    if (ex.Message.Contains("UQ_Users_Email"))
+                        return "This email is already registered.";
+
+                    if (ex.Message.Contains("PK_Users"))
+                        return "That username is already taken.";
+
+                    if (ex.Message.Contains("PK_Quizzes"))
+                        return "This subject already has a quiz.";
+
                     return "That record already exists (duplicate value).";
 
                 case 547:     // FOREIGN KEY / CHECK conflict
+                    if (ex.Message.Contains("FK_Enrollments_Student") || ex.Message.Contains("FK_Results_") ||
+                        ex.Message.Contains("FK_TeacherSubjects_Teacher"))
+                        return "This user still has enrollments, results or subjects, so it cannot be deleted.";
+
+                    if (ex.Message.Contains("FK_Questions_TeacherSubject"))
+                        return "You can only add questions to a subject you teach.";
+
+                    if (ex.Message.Contains("FK_Enrollments_TeacherSubject"))
+                        return "That teacher does not teach this subject.";
+
+                    if (ex.Message.Contains("CK_Quizzes"))
+                        return "A quiz number is outside the allowed range.";
+
                     return "This change conflicts with related records or with a database rule.";
 
                 case 1205:    // deadlock

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -437,13 +438,10 @@ namespace QuizSystem
             rows.Clear();
             lstSubjects.Items.Clear();
 
-            foreach (Enrollment item in AppData.Enrollments)
+            foreach (Enrollment item in AppData.EnrollmentsOfStudent(studentUser))
             {
-                if (item.StudentUsername == studentUser)
-                {
-                    rows.Add(item);
-                    lstSubjects.Items.Add(item.Subject);
-                }
+                rows.Add(item);
+                lstSubjects.Items.Add(item.Subject);
             }
 
             int available = 0;
@@ -610,7 +608,17 @@ namespace QuizSystem
             if (result != DialogResult.Yes)
                 return;
 
-            AppData.Unenroll(studentUser, en.Subject);
+            try
+            {
+                AppData.Unenroll(studentUser, en.Subject);      // DELETE ... WHERE student AND subject
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Leave subject",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             RefreshAll();
             SetStatus("You left " + en.Subject + ".");
         }
@@ -658,8 +666,7 @@ namespace QuizSystem
                 return;
             }
 
-            int before = AppData.Results.Count;
-
+            int before = AppData.CountResults(null, studentUser);
             SetStatus("Quiz in progress...");
 
             using (QuizForm form = new QuizForm(account, quiz))
@@ -669,8 +676,7 @@ namespace QuizSystem
 
             RefreshAll();
 
-            if (AppData.Results.Count > before)
-                SetStatus("Result saved. Well done!");
+            if (AppData.CountResults(null, studentUser) > before) SetStatus("Result saved. Well done!");
             else
                 SetStatus("Quiz quit. No result was saved.");
         }

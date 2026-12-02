@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -17,6 +17,7 @@ namespace QuizSystem
 
         private SidebarButton btnNavStats;
         private ModernButton btnQuickStats;
+        private ModernButton btnQuickUsers;
 
         public MainForm(LoginForm login)
         {
@@ -39,12 +40,48 @@ namespace QuizSystem
 
             btnQuickStats = new ModernButton();
             btnQuickStats.Text = "Teachers and students";
-            btnQuickStats.Size = new Size(250, 46);
-            btnQuickStats.Location = new Point(20, 60);
+            btnQuickStats.Location = new Point(20, 52);
             btnQuickResults.Parent.Controls.Add(btnQuickStats);
 
-            btnQuickResults.Location = new Point(20, 116);
-            btnClearLog.Location = new Point(20, 172);
+            btnQuickResults.Location = new Point(20, 98);
+
+            btnQuickUsers = new ModernButton();
+            btnQuickUsers.Text = "Manage users";
+            btnQuickUsers.Kind = ButtonKind.Secondary;
+            btnQuickUsers.Location = new Point(20, 144);
+            btnQuickResults.Parent.Controls.Add(btnQuickUsers);
+
+            btnClearLog.Location = new Point(20, 190);
+
+            // the four buttons have the same size
+            foreach (ModernButton button in new ModernButton[] { btnQuickStats, btnQuickResults, btnQuickUsers, btnClearLog })
+                button.Size = new Size(250, 40);
+
+            FitDashboardLayout();
+        }
+
+        // The designer made the two bottom panels 28 px taller than the room under the cards,
+        // so the last button was hidden behind the footer. Here the numbers are made to fit:
+        // a slimmer footer, and both panels end 16 px above the bottom edge.
+        private void FitDashboardLayout()
+        {
+            const int footerHeight = 32;
+            const int bottomGap = 16;
+            const int panelTop = 252;
+
+            pnlFooter.Height = footerHeight;
+            lblStatus.Top = 6;
+            lblFooterRight.Top = 6;
+
+            flpCards.Top = 124;
+
+            int contentHeight = ClientSize.Height - pnlHeader.Height - footerHeight;
+            int panelHeight = contentHeight - panelTop - bottomGap;
+
+            pnlLog.Top = panelTop;
+            pnlLog.Height = panelHeight;
+            pnlActions.Top = panelTop;
+            pnlActions.Height = panelHeight;
         }
 
         private void WireEvents()
@@ -54,11 +91,12 @@ namespace QuizSystem
             btnNavResults.Click += btnNavResults_Click;
             btnNavAbout.Click += btnNavAbout_Click;
             btnLogout.Click += btnLogout_Click;
+            btnExit.Click += btnExit_Click;
             btnQuickStats.Click += btnQuickStats_Click;
             btnQuickResults.Click += btnQuickResults_Click;
+            btnQuickUsers.Click += btnQuickUsers_Click;
             btnClearLog.Click += btnClearLog_Click;
             pnlAvatar.Paint += pnlAvatar_Paint;
-            tmrClock.Tick += tmrClock_Tick;
         }
 
         private void MainForm_Load(object sender, EventArgs e)
@@ -150,42 +188,27 @@ namespace QuizSystem
 
         private int CountRole(string role)
         {
-            int count = 0;
-
-            foreach (UserAccount u in AppData.Users)
-            {
-                if (u.Role == role)
-                    count++;
-            }
-
-            return count;
+            return AppData.CountRole(role);
         }
 
         private void RefreshCards()
         {
             int teachers = CountRole("Teacher");
             int students = CountRole("Student");
+            int attempts = AppData.CountResults(null, null);
+            double? average = AppData.AverageResultPercent(null);      // null = there are no results yet
 
             cardTeachers.Value = teachers.ToString();
             cardStudents.Value = students.ToString();
-            cardAttempts.Value = AppData.Results.Count.ToString();
+            cardAttempts.Value = attempts.ToString();
 
-            if (AppData.Results.Count == 0)
-            {
+            if (average == null)
                 cardAverage.Value = "-";
-            }
             else
-            {
-                double sum = 0;
-
-                foreach (Student s in AppData.Results)
-                    sum += s.GetPercentage();
-
-                cardAverage.Value = (sum / AppData.Results.Count).ToString("F1") + "%";
-            }
+                cardAverage.Value = average.Value.ToString("F1") + "%";
 
             lblBannerSub.Text = teachers + " teachers   |   " + students + " students   |   " +
-                AppData.Questions.Count + " questions   |   " + AppData.Results.Count + " attempts";
+                AppData.CountQuestions(null, null) + " questions   |   " + attempts + " attempts";
         }
 
         private void Card_Click(object sender, EventArgs e)
@@ -224,7 +247,7 @@ namespace QuizSystem
             ResultForm form = new ResultForm();
             form.ShowDialog();
 
-            SetStatus("Results saved so far: " + AppData.Results.Count);
+            SetStatus("Results saved so far: " + AppData.CountResults(null, null));
             RefreshCards();
             SetActiveNav(btnNavDashboard);
         }
@@ -304,10 +327,23 @@ namespace QuizSystem
             OpenResults();
         }
 
+        private void btnQuickUsers_Click(object sender, EventArgs e)
+        {
+            SetStatus("Opening user management...");
+
+            using (ManageUsersForm form = new ManageUsersForm())
+            {
+                form.ShowDialog(this);
+            }
+
+            SetStatus("Ready");
+            RefreshCards();
+        }
+
         private void btnClearLog_Click(object sender, EventArgs e)
         {
             txtOutput.Clear();
             SetStatus("Activity log cleared");
         }
     }
-}
+}

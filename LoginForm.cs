@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -17,41 +18,38 @@ namespace QuizSystem
 
         private void LoginForm_Load(object sender, EventArgs e)
         {
-            AppData.AddSampleQuestions();
             lblError.Text = "";
-            BuildDatabaseStatus();
-            CheckDatabase();
+            ShowDatabaseStatus();
             txtUsername.Focus();
         }
 
-        // ---------- database status (bottom of the blue panel) ----------
-
-        private Label lblDbStatus;
-
-        private void BuildDatabaseStatus()
-        {
-            lblDbStatus = new Label();
-            lblDbStatus.AutoSize = false;
-            lblDbStatus.Font = Theme.SmallFont;
-            lblDbStatus.ForeColor = Color.White;
-            lblDbStatus.BackColor = Color.Transparent;
-            lblDbStatus.Text = "Checking database...";
-            lblDbStatus.Location = new Point(40, 486);
-            lblDbStatus.Size = new Size(320, 40);
-            pnlBrand.Controls.Add(lblDbStatus);
-        }
-
-        private void CheckDatabase()
+        // Proves the database connection as soon as the app opens (Db.TestConnection runs a real query).
+        private void ShowDatabaseStatus()
         {
             string message;
             bool connected = Db.TestConnection(out message);
 
-            lblDbStatus.Text = "\u25CF  " + message;
+            Label status = new Label();
+            status.AutoSize = false;
+            status.SetBounds(36, pnlBrand.Height - 52, 340, 40);
+            status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            status.BackColor = Color.Transparent;
+            status.Font = Theme.SmallFont;
+            status.TextAlign = ContentAlignment.BottomLeft;
 
             if (connected)
-                lblDbStatus.ForeColor = Color.FromArgb(134, 239, 172);    // soft green
+            {
+                status.ForeColor = Color.FromArgb(187, 247, 208);
+                status.Text = "\u25CF " + message;
+            }
             else
-                lblDbStatus.ForeColor = Color.FromArgb(254, 202, 202);    // soft red
+            {
+                status.ForeColor = Color.FromArgb(254, 202, 202);
+                status.Text = "\u25CB " + message;
+            }
+
+            pnlBrand.Controls.Add(status);
+            status.BringToFront();
         }
 
         private void pnlBrand_Paint(object sender, PaintEventArgs e)
@@ -89,7 +87,21 @@ namespace QuizSystem
                 return;
             }
 
-            UserAccount account = AppData.FindUser(username);
+            UserAccount account = null;
+
+            try
+            {
+                account = AppData.FindUser(username);
+
+                // the password is compared here in C# (SQL Server ignores upper/lower case)
+                if (account != null && account.Password == password)
+                    AppData.RecordLogin(account.Username);
+            }
+            catch (SqlException ex)
+            {
+                lblError.Text = Db.FriendlyMessage(ex);
+                return;
+            }
 
             if (account == null || account.Password != password)
             {
@@ -153,10 +165,5 @@ namespace QuizSystem
             lblError.Text = "";
             txtUsername.Focus();
         }
-
-        private void pnlForm_Paint(object sender, PaintEventArgs e)
-        {
-
-        }
     }
-}
+}

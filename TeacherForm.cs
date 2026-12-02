@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Xml.Linq;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -332,13 +334,7 @@ namespace QuizSystem
                     students.Add(en.StudentUsername);
             }
 
-            int questions = 0;
-
-            foreach (Question q in AppData.Questions)
-            {
-                if (q.Owner == teacherUser)
-                    questions++;
-            }
+            int questions = AppData.CountQuestions(teacherUser, null);
 
             int ready = 0;
 
@@ -376,7 +372,7 @@ namespace QuizSystem
                         students++;
                 }
 
-                int questions = AppData.QuestionsOf(teacherUser, subject).Count;
+                int questions = AppData.CountQuestions(teacherUser, subject);
                 QuizConfig quiz = AppData.FindQuiz(teacherUser, subject);
 
                 string meta = students + (students == 1 ? " student" : " students") + "   |   " +
@@ -693,7 +689,7 @@ namespace QuizSystem
 
             bool any = false;
 
-            foreach (string subject in AppData.Subjects)
+            foreach (string subject in AppData.GetAllSubjects())
             {
                 if (AppData.TeacherHasSubject(teacherUser, subject))
                     continue;
@@ -720,7 +716,16 @@ namespace QuizSystem
 
         private void AddExistingSubject(string subject)
         {
-            AppData.AddTeacherSubject(teacherUser, subject);
+            try
+            {
+                AppData.AddTeacherSubject(teacherUser, subject);   // the line that was here
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Subjects",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
             RefreshAll();
             SetStatus("Subject \"" + subject + "\" added");
         }
@@ -735,7 +740,7 @@ namespace QuizSystem
 
             string existing = null;
 
-            foreach (string s in AppData.Subjects)
+            foreach (string s in AppData.GetAllSubjects())
             {
                 if (s.ToLower() == name.ToLower())
                 {
@@ -756,14 +761,23 @@ namespace QuizSystem
                 name = existing;
             }
 
-            AppData.AddTeacherSubject(teacherUser, name);
+            try
+            {
+                AppData.AddTeacherSubject(teacherUser, name);   // the line that was here
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Subjects",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
             RefreshAll();
             SetStatus("Subject \"" + name + "\" added");
         }
 
         private void DeleteSubject(string subject)
         {
-            int questions = AppData.QuestionsOf(teacherUser, subject).Count;
+            int questions = AppData.CountQuestions(teacherUser, subject);
             int students = 0;
 
             foreach (Enrollment en in AppData.EnrollmentsOfTeacher(teacherUser))
@@ -787,7 +801,16 @@ namespace QuizSystem
             if (result != DialogResult.Yes)
                 return;
 
-            AppData.RemoveTeacherSubject(teacherUser, subject);
+            try
+            {
+                AppData.RemoveTeacherSubject(teacherUser, subject);
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Subjects",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
             RefreshAll();
             SetStatus("Subject \"" + subject + "\" deleted");
         }
@@ -802,19 +825,36 @@ namespace QuizSystem
             if (result != DialogResult.Yes)
                 return;
 
-            AppData.DeleteQuiz(teacherUser, subject);
+            try
+            {
+                AppData.DeleteQuiz(teacherUser, subject);      // DELETE ... WHERE teacher AND subject
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Delete quiz",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             RefreshAll();
             SetStatus("Quiz deleted for " + subject);
         }
 
         private void SetQuizOpen(string subject, bool open)
         {
-            QuizConfig quiz = AppData.FindQuiz(teacherUser, subject);
-
-            if (quiz == null)
+            try
+            {
+                // UPDATE ... SET IsOpen. false = there is no quiz for this subject.
+                if (!AppData.SetQuizOpen(teacherUser, subject, open))
+                    return;
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Quiz",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
+            }
 
-            quiz.IsOpen = open;
             RefreshAll();
 
             if (open)

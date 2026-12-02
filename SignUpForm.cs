@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using System.Collections.Generic;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -51,7 +53,7 @@ namespace QuizSystem
             pnlNewSubject.Visible = false;
             chipSubjects.Visible = true;
 
-            foreach (string subject in AppData.Subjects)
+            foreach (string subject in AppData.GetAllSubjects())
                 chipSubjects.AddItem(subject);
 
             lblError.Text = "";
@@ -210,13 +212,7 @@ namespace QuizSystem
 
         private bool EmailTaken(string email)
         {
-            foreach (UserAccount u in AppData.Users)
-            {
-                if (u.Email.ToLower() == email.ToLower())
-                    return true;
-            }
-
-            return false;
+            return AppData.EmailExists(email);
         }
 
         // ---------- Buttons ----------
@@ -246,6 +242,11 @@ namespace QuizSystem
                 return;
             }
 
+            if (fullName.Length > 100)
+            {
+                ShowError("Full name is too long (100 characters at most).", txtFullName);
+                return;
+            }
             if (fullName.Length < 3)
             {
                 ShowError("Full name must be at least 3 characters.", txtFullName);
@@ -270,7 +271,19 @@ namespace QuizSystem
                 return;
             }
 
-            if (AppData.FindUser(username) != null)
+            bool usernameTaken;
+
+            try
+            {
+                usernameTaken = AppData.FindUser(username) != null;
+            }
+            catch (SqlException ex)
+            {
+                ShowError(Db.FriendlyMessage(ex), null);
+                return;
+            }
+
+            if (usernameTaken)
             {
                 ShowError("That username is already taken.", txtUsername);
                 return;
@@ -288,7 +301,25 @@ namespace QuizSystem
                 return;
             }
 
-            if (EmailTaken(email))
+            if (email.Length > 100)
+            {
+                ShowError("The email is too long (100 characters at most).", txtEmail);
+                return;
+            }
+
+            bool emailTaken;
+
+            try
+            {
+                emailTaken = EmailTaken(email);
+            }
+            catch (SqlException ex)
+            {
+                ShowError(Db.FriendlyMessage(ex), null);
+                return;
+            }
+
+            if (emailTaken)
             {
                 ShowError("This email is already registered.", txtEmail);
                 return;
@@ -300,6 +331,11 @@ namespace QuizSystem
                 return;
             }
 
+            if (password.Length > 100)
+            {
+                ShowError("The password is too long (100 characters at most).", txtPassword);
+                return;
+            }
             if (!IsStrongEnough(password))
             {
                 ShowError("Password: at least 6 characters, with a letter and a number.", txtPassword);
@@ -322,21 +358,26 @@ namespace QuizSystem
             {
                 UserAccount account = new UserAccount(username, password, role, fullName);
                 account.Email = email;
-                AppData.Users.Add(account);
+
+                List<string> taught = new List<string>();
 
                 if (role == "Teacher")
                 {
                     foreach (string subject in chipSubjects.CheckedItems)
-                    {
-                        // a subject added with the + chip becomes a real subject now
-                        if (!AppData.Subjects.Contains(subject))
-                            AppData.Subjects.Add(subject);
-
-                        AppData.TeacherSubjects.Add(new TeacherSubject(username, subject));
-                    }
+                        taught.Add(subject);
                 }
 
+                // INSERT the user (and, for a teacher, the subjects). A subject added with
+                // the + chip becomes a real subject in the database here.
+                AppData.CreateAccount(account, taught);
+
                 createdUsername = username;
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Sign up",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
             catch (Exception ex)
             {

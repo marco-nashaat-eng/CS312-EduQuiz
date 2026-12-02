@@ -1,4 +1,4 @@
-﻿/* =====================================================================
+/* =====================================================================
    EduQuizDB.sql  -  database script for the EduQuiz system (CS312)
    Server : SQL Server / LocalDB   (tested target: (localdb)\MSSQLLocalDB)
    Run it : open a query window on the server and execute the whole file.
@@ -31,6 +31,7 @@ CREATE TABLE dbo.Users
     FullName  NVARCHAR(100) NOT NULL,
     Email     NVARCHAR(100) NOT NULL,
     CreatedAt DATETIME2(0)  NOT NULL CONSTRAINT DF_Users_CreatedAt DEFAULT (SYSDATETIME()),
+    LastLoginAt DATETIME2(0) NULL,          -- NULL = the user has never signed in
 
     CONSTRAINT PK_Users       PRIMARY KEY (Username),
     CONSTRAINT UQ_Users_Email UNIQUE (Email),

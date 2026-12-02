@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -255,6 +256,10 @@ namespace QuizSystem
 
                 EnrolledSubject = subjects[s];
                 this.DialogResult = DialogResult.OK;
+            }
+            catch (SqlException ex)
+            {
+                lblError.Text = Db.FriendlyMessage(ex);
             }
             catch (Exception ex)
             {

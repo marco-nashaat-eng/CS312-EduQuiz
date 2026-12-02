@@ -118,7 +118,6 @@
             this.pnlForm.Name = "pnlForm";
             this.pnlForm.Size = new System.Drawing.Size(482, 553);
             this.pnlForm.TabIndex = 1;
-            this.pnlForm.Paint += new System.Windows.Forms.PaintEventHandler(this.pnlForm_Paint);
             // 
             // lnkSignUp
             // 
