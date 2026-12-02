@@ -37,7 +37,6 @@
             this.lblSignUpPrompt = new System.Windows.Forms.Label();
             this.lblRoleNote = new System.Windows.Forms.Label();
             this.btnExit = new QuizSystem.ModernButton();
-            this.btnLogin = new QuizSystem.ModernButton();
             this.lblError = new System.Windows.Forms.Label();
             this.chkShowPassword = new System.Windows.Forms.CheckBox();
             this.txtPassword = new QuizSystem.ModernTextBox();
@@ -46,6 +45,7 @@
             this.lblUsernameCaption = new System.Windows.Forms.Label();
             this.lblWelcomeSub = new System.Windows.Forms.Label();
             this.lblWelcome = new System.Windows.Forms.Label();
+            this.btnLogin = new QuizSystem.ModernButton();
             this.pnlBrand.SuspendLayout();
             this.pnlForm.SuspendLayout();
             this.SuspendLayout();
@@ -118,7 +118,6 @@
             this.pnlForm.Name = "pnlForm";
             this.pnlForm.Size = new System.Drawing.Size(482, 553);
             this.pnlForm.TabIndex = 1;
-            this.pnlForm.Paint += new System.Windows.Forms.PaintEventHandler(this.pnlForm_Paint);
             // 
             // lnkSignUp
             // 
@@ -171,20 +170,6 @@
             this.btnExit.Text = "Exit";
             this.btnExit.UseVisualStyleBackColor = true;
             this.btnExit.Click += new System.EventHandler(this.btnExit_Click);
-            // 
-            // btnLogin
-            // 
-            this.btnLogin.Cursor = System.Windows.Forms.Cursors.Hand;
-            this.btnLogin.FlatAppearance.BorderSize = 0;
-            this.btnLogin.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnLogin.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.btnLogin.Location = new System.Drawing.Point(70, 372);
-            this.btnLogin.Name = "btnLogin";
-            this.btnLogin.Size = new System.Drawing.Size(360, 46);
-            this.btnLogin.TabIndex = 8;
-            this.btnLogin.Text = "Sign in";
-            this.btnLogin.UseVisualStyleBackColor = true;
-            this.btnLogin.Click += new System.EventHandler(this.btnLogin_Click);
             // 
             // lblError
             // 
@@ -268,6 +253,20 @@
             this.lblWelcome.TabIndex = 0;
             this.lblWelcome.Text = "Welcome back";
             // 
+            // btnLogin
+            // 
+            this.btnLogin.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnLogin.FlatAppearance.BorderSize = 0;
+            this.btnLogin.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnLogin.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.btnLogin.Location = new System.Drawing.Point(70, 372);
+            this.btnLogin.Name = "btnLogin";
+            this.btnLogin.Size = new System.Drawing.Size(360, 46);
+            this.btnLogin.TabIndex = 8;
+            this.btnLogin.Text = "Sign in";
+            this.btnLogin.UseVisualStyleBackColor = true;
+            this.btnLogin.Click += new System.EventHandler(this.btnLogin_Click);
+            // 
             // LoginForm
             // 
             this.AcceptButton = this.btnLogin;
@@ -305,13 +304,13 @@
         private System.Windows.Forms.Label lblPasswordCaption;
         private ModernTextBox txtUsername;
         private ModernTextBox txtPassword;
-        private ModernButton btnLogin;
         private System.Windows.Forms.Label lblError;
         private System.Windows.Forms.CheckBox chkShowPassword;
         private ModernButton btnExit;
         private System.Windows.Forms.Label lblRoleNote;
         private System.Windows.Forms.Label lblSignUpPrompt;
         private System.Windows.Forms.LinkLabel lnkSignUp;
+        private ModernButton btnLogin;
     }
 }
 

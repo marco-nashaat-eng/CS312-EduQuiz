@@ -257,55 +257,23 @@ namespace QuizSystem
 
         private List<Enrollment> EnrollmentsOf(string student)
         {
-            List<Enrollment> list = new List<Enrollment>();
-
-            foreach (Enrollment en in AppData.Enrollments)
-            {
-                if (en.StudentUsername == student)
-                    list.Add(en);
-            }
-
-            return list;
+            return AppData.EnrollmentsOfStudent(student);
         }
 
         // different students with this teacher, over all subjects
         private int StudentCountOfTeacher(string teacher)
         {
-            List<string> seen = new List<string>();
-
-            foreach (Enrollment en in AppData.Enrollments)
-            {
-                if (en.TeacherUsername == teacher && !seen.Contains(en.StudentUsername))
-                    seen.Add(en.StudentUsername);
-            }
-
-            return seen.Count;
+            return AppData.CountStudentsOfTeacher(teacher);
         }
 
         private int StudentCountOf(string teacher, string subject)
         {
-            int count = 0;
-
-            foreach (Enrollment en in AppData.Enrollments)
-            {
-                if (en.TeacherUsername == teacher && en.Subject == subject)
-                    count++;
-            }
-
-            return count;
+            return AppData.CountStudentsOf(teacher, subject);
         }
 
         private int QuestionsOfTeacher(string teacher)
         {
-            int count = 0;
-
-            foreach (Question q in AppData.Questions)
-            {
-                if (q.Owner == teacher)
-                    count++;
-            }
-
-            return count;
+            return AppData.CountQuestions(teacher, null);
         }
 
         private string LastScoreText(string student, string subject, string teacher)
@@ -349,30 +317,16 @@ namespace QuizSystem
 
         private void UpdateCards()
         {
-            int teachers = 0;
-            int students = 0;
+            int teachers = AppData.CountRole("Teacher");
+            int students = AppData.CountRole("Student");
 
-            foreach (UserAccount u in AppData.Users)
-            {
-                if (u.Role == "Teacher")
-                    teachers++;
-                else if (u.Role == "Student")
-                    students++;
-            }
-
-            int ready = 0;
-
-            foreach (QuizConfig q in AppData.Quizzes)
-            {
-                if (AppData.IsQuizAvailable(q.TeacherUsername, q.Subject))
-                    ready++;
-            }
+            int ready = AppData.CountReadyQuizzes();
 
             cardTeachers.Value = teachers.ToString();
             cardStudents.Value = students.ToString();
-            cardLinks.Value = AppData.Enrollments.Count.ToString();
+            cardLinks.Value = AppData.CountEnrollments().ToString();
             cardQuizzes.Value = ready.ToString();
-            cardQuizzes.Hint = "of " + AppData.Quizzes.Count + " created";
+            cardQuizzes.Hint = "of " + AppData.CountQuizzes() + " created";
         }
 
         private bool IsStudentTab()
@@ -400,10 +354,8 @@ namespace QuizSystem
             lstPeople.Items.Clear();
             int total = 0;
 
-            foreach (UserAccount u in AppData.Users)
+            foreach (UserAccount u in AppData.GetByRole(role))
             {
-                if (u.Role != role)
-                    continue;
 
                 total++;
 

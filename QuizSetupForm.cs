@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -112,7 +113,7 @@ namespace QuizSystem
                 return;
 
             QuizConfig quiz = AppData.FindQuiz(teacherUser, subject);
-            int have = AppData.QuestionsOf(teacherUser, subject).Count;
+            int have = AppData.CountQuestions(teacherUser, subject);
 
             if (quiz != null)
             {
@@ -184,24 +185,35 @@ namespace QuizSystem
             if (!ReadNumber(txtPass, "Pass mark", 1, 100, out pass))
                 return;
 
-            QuizConfig quiz = AppData.FindQuiz(teacherUser, subject);
-
-            if (quiz == null)
+            try
             {
-                quiz = new QuizConfig(teacherUser, subject, title, count, duration, pass,
-                    chkShuffle.Checked);
-                AppData.Quizzes.Add(quiz);
-            }
-            else
-            {
-                quiz.Title = title;
-                quiz.QuestionCount = count;
-                quiz.DurationMinutes = duration;
-                quiz.PassPercent = pass;
-                quiz.ShuffleQuestions = chkShuffle.Checked;
-            }
+                QuizConfig quiz = AppData.FindQuiz(teacherUser, subject);      // SELECT: is there a quiz already?
 
-            quiz.IsOpen = chkOpen.Checked;
+                if (quiz == null)
+                {
+                    quiz = new QuizConfig(teacherUser, subject, title, count, duration, pass,
+                        chkShuffle.Checked);
+                    quiz.IsOpen = chkOpen.Checked;
+
+                    AppData.AddQuiz(quiz);                                     // INSERT
+                }
+                else
+                {
+                    quiz.Title = title;
+                    quiz.QuestionCount = count;
+                    quiz.DurationMinutes = duration;
+                    quiz.PassPercent = pass;
+                    quiz.ShuffleQuestions = chkShuffle.Checked;
+                    quiz.IsOpen = chkOpen.Checked;
+
+                    AppData.UpdateQuiz(quiz);                                  // UPDATE
+                }
+            }
+            catch (SqlException ex)
+            {
+                ShowError(Db.FriendlyMessage(ex), null);
+                return;
+            }
 
             SavedSubject = subject;
             this.DialogResult = DialogResult.OK;

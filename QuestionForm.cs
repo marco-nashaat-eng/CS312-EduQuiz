@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -60,15 +61,21 @@ namespace QuizSystem
             return loginForm != null || fromDashboard;
         }
 
-        private bool IsMine(Question q)
+        // The WHERE filters that are sent to SQL Server (null = that filter is not used)
+        private string OwnerFilter()
+        {
+            if (IsTeacherMode())
+                return teacherUser;
+
+            return null;
+        }
+
+        private string SubjectFilter()
         {
             if (fromDashboard)
-                return q.Owner == teacherUser && q.Subject == workSubject;
+                return workSubject;
 
-            if (!IsTeacherMode())
-                return true;
-
-            return q.Owner == teacherUser;
+            return null;
         }
 
         private void WireEvents()
@@ -117,7 +124,7 @@ namespace QuizSystem
             }
             else
             {
-                foreach (string subject in AppData.Subjects)
+                foreach (string subject in AppData.GetAllSubjects())
                     chipSubject.AddItem(subject);
             }
 
@@ -195,7 +202,7 @@ namespace QuizSystem
                 return;
             }
 
-            int have = AppData.QuestionsOf(teacherUser, workSubject).Count;
+            int have = AppData.CountQuestions(teacherUser, workSubject);
             QuizConfig quiz = AppData.FindQuiz(teacherUser, workSubject);
             string status = AppData.QuizStatusText(teacherUser, workSubject);
 
@@ -339,24 +346,23 @@ namespace QuizSystem
             lstQuestions.Items.Clear();
             visibleQuestions.Clear();
 
-            string search = txtSearch.Text.Trim().ToLower();
-            int mineCount = 0;
+            string search = txtSearch.Text.Trim();
+            int mineCount;
 
-            foreach (Question q in AppData.Questions)
+            try
             {
-                if (IsMine(q))
-                {
-                    mineCount++;
-
-                    if (search == "" ||
-                        q.Text.ToLower().Contains(search) ||
-                        q.Subject.ToLower().Contains(search))
-                    {
-                        visibleQuestions.Add(q);
-                        lstQuestions.Items.Add(q.GetInfo());
-                    }
-                }
+                // SELECT ... WHERE owner / subject / LIKE search  - the database does the filtering
+                visibleQuestions = AppData.SearchQuestions(OwnerFilter(), SubjectFilter(), search);
+                mineCount = AppData.CountQuestions(OwnerFilter(), SubjectFilter());
             }
+            catch (SqlException ex)
+            {
+                ShowMessage(Db.FriendlyMessage(ex), true);
+                return;
+            }
+
+            foreach (Question q in visibleQuestions)
+                lstQuestions.Items.Add(q.GetInfo());
 
             if (fromDashboard)
                 lblListTitle.Text = "Questions in " + workSubject;
@@ -417,7 +423,15 @@ namespace QuizSystem
                 ShowMessage("Please fill in every field and select the correct answer.", true);
                 return false;
             }
-
+            // the database columns hold 200 characters at most
+            foreach (string option in GetOptions())
+            {
+                if (option.Length > 200)
+                {
+                    ShowMessage("An answer is too long (200 characters at most).", true);
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -431,7 +445,7 @@ namespace QuizSystem
             if (fromDashboard)
             {
                 QuizConfig quiz = AppData.FindQuiz(teacherUser, workSubject);
-                int have = AppData.QuestionsOf(teacherUser, workSubject).Count;
+                int have = AppData.CountQuestions(teacherUser, workSubject);
 
                 if (quiz != null)
                 {
@@ -467,7 +481,7 @@ namespace QuizSystem
                 return;
             }
 
-            foreach (string existing in AppData.Subjects)
+            foreach (string existing in AppData.GetAllSubjects())
             {
                 if (existing.ToLower() == name.ToLower())
                 {
@@ -478,13 +492,22 @@ namespace QuizSystem
                 }
             }
 
-            if (!chipSubject.AddItem(name))
+            try
             {
-                ShowMessage("There is no room for more subjects in this row.", true);
+                AppData.AddSubject(name);
+            }
+            catch (SqlException ex)
+            {
+                ShowMessage(Db.FriendlyMessage(ex), true);
                 return;
             }
 
-            AppData.Subjects.Add(name);
+            if (!chipSubject.AddItem(name))
+            {
+                ShowMessage("The subject was saved, but there is no room to show it in this row.", true);
+                return;
+            }
+
             chipSubject.SelectItem(name);
             CloseNewSubjectBox();
             ShowMessage("Subject \"" + name + "\" added.", false);
@@ -552,13 +575,21 @@ namespace QuizSystem
             if (!ValidateForm())
                 return;
 
-            Question q = new Question(AppData.NextID, txtQuestionText.Text.Trim(),
+            // ID 0 for now: SQL Server chooses the real ID when the row is inserted
+            Question q = new Question(0, txtQuestionText.Text.Trim(),
                 chipSubject.SelectedItem, GetDifficulty(), GetOptions(), GetCorrectIndex());
 
             q.Owner = teacherUser;
 
-            AppData.NextID++;
-            AppData.Questions.Add(q);
+            try
+            {
+                AppData.AddQuestion(q);          // INSERT  (q.ID is filled in here)
+            }
+            catch (SqlException ex)
+            {
+                ShowMessage(Db.FriendlyMessage(ex), true);
+                return;
+            }
 
             QuestionAdded?.Invoke(q);
             ClearForm();
@@ -668,16 +699,32 @@ namespace QuizSystem
             if (!ValidateForm())
                 return;
 
-            selectedQuestion.Text = txtQuestionText.Text.Trim();
-            selectedQuestion.Subject = chipSubject.SelectedItem;
-            selectedQuestion.Difficulty = GetDifficulty();
-            selectedQuestion.Options = GetOptions();
-            selectedQuestion.CorrectIndex = GetCorrectIndex();
+            // the new values, with the SAME ID: that ID is the WHERE of the UPDATE
+            Question changed = new Question(selectedQuestion.ID, txtQuestionText.Text.Trim(),
+                chipSubject.SelectedItem, GetDifficulty(), GetOptions(), GetCorrectIndex());
+
+            changed.Owner = selectedQuestion.Owner;
+
+            bool found;
+
+            try
+            {
+                found = AppData.UpdateQuestion(changed);     // UPDATE ... WHERE QuestionID = @id
+            }
+            catch (SqlException ex)
+            {
+                ShowMessage(Db.FriendlyMessage(ex), true);
+                return;
+            }
 
             RefreshList();
             ClearForm();
             UpdateQuizInfo();
-            ShowMessage("Question updated.", false);
+
+            if (found)
+                ShowMessage("Question updated.", false);
+            else
+                ShowMessage("That question no longer exists, so nothing was updated.", true);
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
@@ -690,7 +737,16 @@ namespace QuizSystem
 
             if (result == DialogResult.Yes)
             {
-                AppData.Questions.Remove(selectedQuestion);
+                try
+                {
+                    AppData.DeleteQuestion(selectedQuestion.ID);   // DELETE ... WHERE QuestionID = @id
+                }
+                catch (SqlException ex)
+                {
+                    ShowMessage(Db.FriendlyMessage(ex), true);
+                    return;
+                }
+
                 RefreshList();
                 ClearForm();
                 UpdateQuizInfo();

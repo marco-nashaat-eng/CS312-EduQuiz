@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -34,6 +35,7 @@ namespace QuizSystem
         private ChipSelector chipSort;
         private ComboBox cmbSubject;
         private ModernButton btnAnalytics;
+        private ModernButton btnReports;
 
         private int passedCount = 0;
         private int failedCount = 0;
@@ -61,12 +63,13 @@ namespace QuizSystem
             return teacherUser != "";
         }
 
-        private List<Student> SourceResults()
+        // The teacher whose results are shown. null = every result (admin view).
+        private string TeacherFilter()
         {
             if (IsTeacherView())
-                return new List<Student>(AppData.ResultsOfTeacher(teacherUser));
+                return teacherUser;
 
-            return AppData.Results;
+            return null;
         }
 
         private void WireEvents()
@@ -139,13 +142,15 @@ namespace QuizSystem
 
             List<string> names = new List<string>();
 
-            foreach (Student s in SourceResults())
+            try
             {
-                if (s.Subject != "" && !names.Contains(s.Subject))
-                    names.Add(s.Subject);
+                names = AppData.GetResultSubjects(TeacherFilter());       // SELECT DISTINCT
             }
-
-            names.Sort();
+            catch (SqlException ex)
+            {
+                MessageBox.Show(Db.FriendlyMessage(ex), "Results",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
 
             foreach (string name in names)
                 cmbSubject.Items.Add(name);
@@ -203,12 +208,31 @@ namespace QuizSystem
             btnAnalytics.Click += btnAnalytics_Click;
             pnlHeader.Controls.Add(btnAnalytics);
 
+            // opens the SQL reports (GROUP BY) screen
+            btnReports = new ModernButton();
+            btnReports.Text = "Reports";
+            btnReports.Kind = ButtonKind.Secondary;
+            btnReports.Size = new Size(110, 42);
+            btnReports.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnReports.Location = new Point(btnClose.Left - 240, btnClose.Top);
+            btnReports.Click += btnReports_Click;
+            pnlHeader.Controls.Add(btnReports);
+
             lblFooterHint.Text = "Esc Close     Ctrl+F Search     Ctrl+E Export     Ctrl+G Analytics";
         }
 
         private void btnAnalytics_Click(object sender, EventArgs e)
         {
             OpenAnalytics();
+        }
+
+        private void btnReports_Click(object sender, EventArgs e)
+        {
+            // admin: teacher filter is null (every result); teacher: only his or her own results
+            using (ReportForm form = new ReportForm(TeacherFilter()))
+            {
+                form.ShowDialog(this);
+            }
         }
 
         // Shows the charts for the results that are currently in the list
@@ -249,28 +273,18 @@ namespace QuizSystem
             return chipSort.SelectedItem;
         }
 
-        // Stable sorts: equal scores keep a sensible order (by name)
-        private List<Student> SortResults(List<Student> list)
+        // The sort order is sent to SQL as a short word (ORDER BY is written in AppData)
+        private string SortKey()
         {
             string sort = SelectedSort();
 
             if (sort == SortLow)
-            {
-                return list.OrderBy(r => r.GetPercentage())
-                           .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
-                           .ToList();
-            }
+                return "lowest";
 
             if (sort == SortHigh)
-            {
-                return list.OrderByDescending(r => r.GetPercentage())
-                           .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
-                           .ToList();
-            }
+                return "highest";
 
-            return list.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
-                       .ThenByDescending(r => r.TakenAt)
-                       .ToList();
+            return "name";
         }
 
         private void RefreshResults()
@@ -281,39 +295,38 @@ namespace QuizSystem
             lstResults.Items.Clear();
             shownResults.Clear();
 
-            List<Student> source = SourceResults();
-
-            string search = txtSearch.Text.Trim().ToLower();
-            string filter = chipFilter.SelectedItem;
             string subject = SelectedSubject();
+            string filter = chipFilter.SelectedItem;
+            int total;
 
-            foreach (Student s in source)
+            try
             {
-                bool matchesName = (search == "" || s.Name.ToLower().Contains(search));
-                bool matchesSubject = (subject == AllSubjects || s.Subject == subject);
+                // SELECT ... JOIN ... WHERE (name LIKE, subject, passed/failed) ORDER BY ...
+                shownResults = AppData.SearchResults(
+                    TeacherFilter(),
+                    txtSearch.Text.Trim(),
+                    subject == AllSubjects ? null : subject,
+                    filter,
+                    SortKey());
 
-                bool matchesFilter = true;
-
-                if (filter == "Passed")
-                    matchesFilter = s.IsPassed();
-                else if (filter == "Failed")
-                    matchesFilter = !s.IsPassed();
-
-                if (matchesName && matchesSubject && matchesFilter)
-                    shownResults.Add(s);
+                total = AppData.CountResults(TeacherFilter(), null);
             }
-
-            shownResults = SortResults(shownResults);
+            catch (SqlException ex)
+            {
+                lblEmpty.Text = Db.FriendlyMessage(ex);
+                lblEmpty.Visible = true;
+                return;
+            }
 
             foreach (Student s in shownResults)
                 lstResults.Items.Add(s.Print());
 
             lblCount.Text = "Showing " + shownResults.Count + " of " +
-                source.Count + " attempts   |   Sorted " + SelectedSort();
+                total + " attempts   |   Sorted " + SelectedSort();
 
             if (shownResults.Count == 0)
             {
-                if (source.Count == 0)
+                if (total == 0)
                 {
                     if (IsTeacherView())
                         lblEmpty.Text = "No attempts by your students yet." + Environment.NewLine +
@@ -640,20 +653,28 @@ namespace QuizSystem
 
         private void btnClearResults_Click(object sender, EventArgs e)
         {
-            if (AppData.Results.Count == 0)
+            try
             {
-                MessageBox.Show("There are no results to clear.", "Clear Results",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                if (AppData.CountResults(null, null) == 0)
+                {
+                    MessageBox.Show("There are no results to clear.", "Clear Results",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                DialogResult result = MessageBox.Show("Delete ALL saved results? This cannot be undone.",
+                    "Clear Results", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+                if (result == DialogResult.Yes)
+                {
+                    AppData.DeleteAllResults();          // DELETE FROM dbo.Results
+                    RefreshResults();
+                }
             }
-
-            DialogResult result = MessageBox.Show("Delete ALL saved results? This cannot be undone.",
-                "Clear Results", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-
-            if (result == DialogResult.Yes)
+            catch (SqlException ex)
             {
-                AppData.Results.Clear();
-                RefreshResults();
+                MessageBox.Show(Db.FriendlyMessage(ex), "Clear Results",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -662,4 +683,4 @@ namespace QuizSystem
             this.Close();
         }
     }
-}
+}

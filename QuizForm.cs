@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using Microsoft.Data.SqlClient;
 
 namespace QuizSystem
 {
@@ -393,8 +394,15 @@ namespace QuizSystem
             result.Score = correctCount;
             result.Total = quizQuestions.Count;
 
-            AppData.Results.Add(result);
-
+            try
+            {
+                AppData.AddResult(result);          // INSERT INTO dbo.Results
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Your result could not be saved.\n\n" + Db.FriendlyMessage(ex),
+                    "Quiz", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
             finalPercent = result.GetPercentage();
             finalPassed = result.IsPassed();
 
