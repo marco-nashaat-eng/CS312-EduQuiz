@@ -125,88 +125,113 @@ Run the app, do each test, then tick the box. (Admin = `admin`, Teacher = `teach
 
 
 
+## 8. Multithreading, asynchronous programming and the Live Hub (network)
 
-8. Multithreading, asynchronous programming and the Live Hub (network)
-CS312 assignment 3: Multithreading, Asynchronous Programming & Network Application Development.
+CS312 assignment 3: **Multithreading, Asynchronous Programming & Network Application Development**.
 Everything from the earlier assignments still works. The new parts are optional: if the server is not running,
 EduQuiz behaves exactly as before.
-What was added
-Part	What it does	Who uses it
-Import results (Results screen, `Import` button)	Imports quiz attempts from a CSV file in a background task, with a progress bar, status text, a Cancel button and a list of skipped lines	Admin (any teacher), Teacher (only his or her own lines)
-Lock on shared state	`AppData.nameCache` is protected by a `lock`; the server's client list uses a `lock` as well	all
-EduQuizServer (new program)	The Live Hub: a TCP server with a window (Start/Stop, port, client list, log, announcements)	whoever runs the demo
-Live hub (button in every dashboard)	A TCP client window: Connect/Disconnect, status, test messages, list of messages	Admin, Teacher, Student
-Live quiz notices	A teacher opens/closes a quiz: enrolled students are told and their dashboard refreshes. A student finishes a quiz: that quiz's teacher and the admins are told and their screens refresh	all
-Projects in the solution
-Project	Type	Purpose
-`QuizSystem`	Windows Forms app	the EduQuiz application (client side)
-`EduQuizNet`	class library	shared by both programs: message format, framing of the byte stream, friendly network errors
-`EduQuizServer`	Windows Forms app	the Live Hub server
-Build and run (step by step)
-Database: nothing new. Create it once with `Database\EduQuizDB.sql` as described in section 2.
-Open `QuizSystem.sln` in Visual Studio 2022 and choose Build -> Rebuild Solution (needs internet the first time for NuGet). Expect `3 succeeded, 0 failed`.
-Start the server: run `EduQuizServer\bin\Debug\net48\EduQuizServer.exe` (or right-click the project, Set as Startup Project, Ctrl+F5). The default port is 5050 on `127.0.0.1`. Click Start server. The status shows `Running - listening on 127.0.0.1:5050`.
-Start one or more clients: run `bin\Debug\QuizSystem.exe` as many times as you like (for example three windows: `admin`, `teacher`, `ahmed`; password `1234`).
-In each program click Live hub in the sidebar, keep `127.0.0.1` and `5050`, and click Connect. The status turns to `Connected` and the server list shows the user.
-To use two computers: tick Allow other computers (LAN) in the server, allow it in Windows Firewall, and type the server computer's IP address in the client's Server box. The port is the same on both sides.
+
+### What was added
+
+| Part | What it does | Who uses it |
+|-|-|-|
+| **Import results** (Results screen, `Import` button) | Imports quiz attempts from a CSV file in a background task, with a progress bar, status text, a Cancel button and a list of skipped lines | Admin (any teacher), Teacher (only his or her own lines) |
+| **Lock on shared state** | `AppData.nameCache` is protected by a `lock`; the server's client list uses a `lock` as well | all |
+| **EduQuizServer** (new program) | The *Live Hub*: a TCP server with a window (Start/Stop, port, client list, log, announcements) | whoever runs the demo |
+| **Live hub** (button in every dashboard) | A TCP client window: Connect/Disconnect, status, test messages, list of messages | Admin, Teacher, Student |
+| **Live quiz notices** | A teacher opens/closes a quiz: enrolled students are told and their dashboard refreshes. A student finishes a quiz: that quiz's teacher and the admins are told and their screens refresh | all |
+
+### Projects in the solution
+
+| Project | Type | Purpose |
+|-|-|-|
+| `QuizSystem` | Windows Forms app | the EduQuiz application (client side) |
+| `EduQuizNet` | class library | shared by both programs: message format, framing of the byte stream, friendly network errors |
+| `EduQuizServer` | Windows Forms app | the Live Hub server |
+
+### Build and run (step by step)
+
+1. **Database:** nothing new. Create it once with `Database\EduQuizDB.sql` as described in section 2.
+2. Open `QuizSystem.sln` in Visual Studio 2022 and choose **Build -> Rebuild Solution** (needs internet the first time for NuGet). Expect `3 succeeded, 0 failed`.
+3. **Start the server:** run `EduQuizServer\bin\Debug\net48\EduQuizServer.exe` (or right-click the project, *Set as Startup Project*, Ctrl+F5). The default **port is 5050** on `127.0.0.1`. Click **Start server**. The status shows `Running - listening on 127.0.0.1:5050`.
+4. **Start one or more clients:** run `bin\Debug\QuizSystem.exe` as many times as you like (for example three windows: `admin`, `teacher`, `ahmed`; password `1234`).
+5. In each program click **Live hub** in the sidebar, keep `127.0.0.1` and `5050`, and click **Connect**. The status turns to `Connected` and the server list shows the user.
+6. To use two computers: tick **Allow other computers (LAN)** in the server, allow it in Windows Firewall, and type the server computer's IP address in the client's *Server* box. The port is the same on both sides.
+
 If the port is already used, the server says so and you can type another port; type the same port in the clients.
-The import (requirements 1 to 8)
+
+### The import (requirements 1 to 8)
+
 File format (one attempt per line, header optional): `student,teacher,subject,score,total,passPercent,takenAt`, for example `ahmed,teacher,C#,8,10,50,2025-03-14 09:30`.
-Log in as `admin`, open Results, click Import, Browse... and choose `Database\SampleResults.csv` (4,000 good lines and 5 deliberately bad ones).
-Click Start import. The status goes `Processing`, `In Progress` (line x of y, percent), then `Completed - 4000 results imported, 5 lines skipped`. The window can be moved and other buttons used while it runs.
-Click Cancel during a run: the status says `Cancelled - nothing from this run was saved`; the table is unchanged (one transaction) and Start works again.
-A missing student, a score larger than the total, a wrong date, a wrong field count, or a line of another teacher is skipped and listed with its line number. A database or file error shows `Failed - ...`.
-To remove the imported data run `Database\CleanupImportedResults.sql` (it deletes the rows dated before 2026; the original sample results are dated today).
-The Live Hub protocol (requirements 9 to 25)
+
+1. Log in as `admin`, open **Results**, click **Import**, **Browse...** and choose `Database\SampleResults.csv` (4,000 good lines and 5 deliberately bad ones).
+2. Click **Start import**. The status goes `Processing`, `In Progress` (line x of y, percent), then `Completed - 4000 results imported, 5 lines skipped`. The window can be moved and other buttons used while it runs.
+3. Click **Cancel** during a run: the status says `Cancelled - nothing from this run was saved`; the table is unchanged (one transaction) and Start works again.
+4. A missing student, a score larger than the total, a wrong date, a wrong field count, or a line of another teacher is skipped and listed with its line number. A database or file error shows `Failed - ...`.
+5. To remove the imported data run `Database\CleanupImportedResults.sql` (it deletes the rows dated before 2026; the original sample results are dated today).
+
+### The Live Hub protocol (requirements 9 to 25)
+
 One message is one line of UTF-8 text ending with a newline; fields are separated by `|`.
-Client sends	Server answers / does
-`HELLO|username|role|full name`	`WELCOME|number online`
-`PING|text` / `ECHO|text` / `WHO`	`PONG|text|time` / `ECHO|text` / `ONLINE|count|names`
-`QUIZ_OPENED|teacher|subject`, `QUIZ_CLOSED|...` (teachers)	forwarded to every student, `ACK|command|how many` to the sender
-`RESULT_SUBMITTED|student|teacher|subject|score|total` (students)	forwarded to that teacher and the admins only
-`ANNOUNCE|text` (admins; the server window can also announce)	sent to everyone
-`BYE`	`ACK|BYE`, then the connection is closed
-anything wrong	`ERR|command|reason` and the server keeps running
+
+| Client sends | Server answers / does |
+|-|-|
+| `HELLO\|username\|role\|full name` | `WELCOME\|number online` |
+| `PING\|text` / `ECHO\|text` / `WHO` | `PONG\|text\|time` / `ECHO\|text` / `ONLINE\|count\|names` |
+| `QUIZ_OPENED\|teacher\|subject`, `QUIZ_CLOSED\|...` (teachers) | forwarded to every student, `ACK\|command\|how many` to the sender |
+| `RESULT_SUBMITTED\|student\|teacher\|subject\|score\|total` (students) | forwarded to that teacher and the admins only |
+| `ANNOUNCE\|text` (admins; the server window can also announce) | sent to everyone |
+| `BYE` | `ACK\|BYE`, then the connection is closed |
+| anything wrong | `ERR\|command\|reason` and the server keeps running |
+
 The server never touches the database. Each EduQuiz program still reads and writes the database itself; the hub only says "something changed, look again".
-Where each requirement is in the code
-#	Requirement	Where
-1	Multithreading, background work	`ImportResultsForm.btnStart_Click` runs `AppData.ImportResults` with `Task.Run`; the server runs the accept loop and one receive loop per client with `Task.Run` (`HubServer`). No manual `Thread` is used: Tasks run on the thread pool
-2	Asynchronous programming	`async`/`await` in `ImportResultsForm`, `LiveClient`, `HubServer`, `ServerForm`, `LiveConnectionForm`
-3	Responsive GUI	the import and all network work run off the UI thread
-4	Thread-safe GUI updates	`UiThread.Post` (`InvokeRequired` + `BeginInvoke`) in `QuizSystem` and in `EduQuizServer`; `Progress<T>` for the import
-5	Progress reporting	`Progress<ImportProgress>`, `ProgressBar`, percent and status text; the numbers are real lines processed
-6	Cancellation	`CancellationTokenSource` in `ImportResultsForm` (new one per run, disposed in `finally`), `ThrowIfCancellationRequested` in `AppData.ImportResults`; also in the server and the client loops
-7	Synchronization	`lock (nameCacheLock)` in `AppData.Users.cs`; `lock (sessionsLock)` and a per-client `SemaphoreSlim` write gate in `HubServer` / `ClientSession`
-8	Exceptions in async code	`try/catch/finally` in `btnStart_Click` (cancel, `SqlException`, `IOException`, general) and in every network loop
-9	Client/server architecture	`EduQuizServer` (server) and `LiveClient` in `QuizSystem` (client)
-10	TCP/IP	`TcpListener` / `TcpClient`, IP `127.0.0.1` (or any with LAN mode), port 5050
-11	TCP server	`HubServer.Start`, `AcceptLoopAsync`, `StopAsync`
-12	TCP client	`LiveClient.ConnectAsync` and `DisconnectAsync`
-13	NetworkStream and data	UTF-8 text, `ReadAsync` / `WriteAsync`, `LineFramer` (puts message borders back into the byte stream)
-14	Bidirectional	client requests get replies; the server also sends on its own (notices, announcements, shutdown)
-15	Continuous communication	receive loops run until disconnect (`HandleClientAsync`, `LiveClient.ReceiveLoopAsync`)
-16	Async network	`AcceptTcpClientAsync`, `ConnectAsync`, `ReadAsync`, `WriteAsync`
-17	Multi-client	one `ClientSession` and one receive loop per connected client
-18	Client synchronization	the client list is copied under the lock and the sending happens outside it (`Snapshot`, `BroadcastAsync`)
-19	Echo and broadcast	`ECHO`; quiz notices to students; results to the teacher and admins; announcements to everyone
-20	GUI network app	`ServerForm` and `LiveConnectionForm`
-21	Thread-safe network GUI	all network callbacks go through `UiThread.Post`
-22	Status and logging	status labels, time-stamped server log, message list in the client window
-23	Cancellation and shutdown	Stop server sends `SERVER_STOPPING` and closes everything; clients send `BYE`; Disconnect selected; closing the dashboard or logging out disconnects
-24	Network input validation	`Protocol.IsValidUsername`, `Protocol.NormalizeRole`, `Message.Parse`, maximum line length 4096 bytes, port and address checks, score checks, role checks
-25	Network exception handling	`NetErrors.FriendlyMessage`; `SocketException`, `IOException`, `ObjectDisposedException`, cancellation; one bad client never stops the server
-Testing checklist (all done on the author's machine)
-Test	Result
-Import `SampleResults.csv` (about 2 seconds)	4000 imported, 5 skipped
-Cancel during the import, then Start again	nothing saved by the cancelled run, Start works again
-Three clients connected, teacher closes/opens a quiz	the student sees a notice and the dashboard refreshes
-Student finishes a quiz	teacher and admin see the result notice
-Stop the server with clients attached	every client shows `The server is stopping.`
-Start the server again on the same port	clients connect again at once
-Connect to a wrong port / `abc` as port / `bad host!` as address	clear messages, no crash
-Second server on port 5050	`This port is already used by another program.`
-Disconnect selected / log out / close a client	the server log and list update, the others stay connected
-Limits
-The hub does not authenticate: it trusts the username and role a client announces. This is acceptable for a course demo.
-The hub keeps nothing: the database remains the single source of truth.
-By default only the same computer can connect (`127.0.0.1`).
+
+### Where each requirement is in the code
+
+| # | Requirement | Where |
+|-|-|-|
+| 1 | Multithreading, background work | `ImportResultsForm.btnStart_Click` runs `AppData.ImportResults` with `Task.Run`; the server runs the accept loop and one receive loop per client with `Task.Run` (`HubServer`). No manual `Thread` is used: Tasks run on the thread pool |
+| 2 | Asynchronous programming | `async`/`await` in `ImportResultsForm`, `LiveClient`, `HubServer`, `ServerForm`, `LiveConnectionForm` |
+| 3 | Responsive GUI | the import and all network work run off the UI thread |
+| 4 | Thread-safe GUI updates | `UiThread.Post` (`InvokeRequired` + `BeginInvoke`) in `QuizSystem` and in `EduQuizServer`; `Progress<T>` for the import |
+| 5 | Progress reporting | `Progress<ImportProgress>`, `ProgressBar`, percent and status text; the numbers are real lines processed |
+| 6 | Cancellation | `CancellationTokenSource` in `ImportResultsForm` (new one per run, disposed in `finally`), `ThrowIfCancellationRequested` in `AppData.ImportResults`; also in the server and the client loops |
+| 7 | Synchronization | `lock (nameCacheLock)` in `AppData.Users.cs`; `lock (sessionsLock)` and a per-client `SemaphoreSlim` write gate in `HubServer` / `ClientSession` |
+| 8 | Exceptions in async code | `try/catch/finally` in `btnStart_Click` (cancel, `SqlException`, `IOException`, general) and in every network loop |
+| 9 | Client/server architecture | `EduQuizServer` (server) and `LiveClient` in `QuizSystem` (client) |
+| 10 | TCP/IP | `TcpListener` / `TcpClient`, IP `127.0.0.1` (or any with LAN mode), port 5050 |
+| 11 | TCP server | `HubServer.Start`, `AcceptLoopAsync`, `StopAsync` |
+| 12 | TCP client | `LiveClient.ConnectAsync` and `DisconnectAsync` |
+| 13 | NetworkStream and data | UTF-8 text, `ReadAsync` / `WriteAsync`, `LineFramer` (puts message borders back into the byte stream) |
+| 14 | Bidirectional | client requests get replies; the server also sends on its own (notices, announcements, shutdown) |
+| 15 | Continuous communication | receive loops run until disconnect (`HandleClientAsync`, `LiveClient.ReceiveLoopAsync`) |
+| 16 | Async network | `AcceptTcpClientAsync`, `ConnectAsync`, `ReadAsync`, `WriteAsync` |
+| 17 | Multi-client | one `ClientSession` and one receive loop per connected client |
+| 18 | Client synchronization | the client list is copied under the lock and the sending happens outside it (`Snapshot`, `BroadcastAsync`) |
+| 19 | Echo and broadcast | `ECHO`; quiz notices to students; results to the teacher and admins; announcements to everyone |
+| 20 | GUI network app | `ServerForm` and `LiveConnectionForm` |
+| 21 | Thread-safe network GUI | all network callbacks go through `UiThread.Post` |
+| 22 | Status and logging | status labels, time-stamped server log, message list in the client window |
+| 23 | Cancellation and shutdown | **Stop server** sends `SERVER_STOPPING` and closes everything; clients send `BYE`; **Disconnect selected**; closing the dashboard or logging out disconnects |
+| 24 | Network input validation | `Protocol.IsValidUsername`, `Protocol.NormalizeRole`, `Message.Parse`, maximum line length 4096 bytes, port and address checks, score checks, role checks |
+| 25 | Network exception handling | `NetErrors.FriendlyMessage`; `SocketException`, `IOException`, `ObjectDisposedException`, cancellation; one bad client never stops the server |
+
+### Testing checklist (all done on the author's machine)
+
+| Test | Result |
+|-|-|
+| Import `SampleResults.csv` (about 2 seconds) | 4000 imported, 5 skipped |
+| Cancel during the import, then Start again | nothing saved by the cancelled run, Start works again |
+| Three clients connected, teacher closes/opens a quiz | the student sees a notice and the dashboard refreshes |
+| Student finishes a quiz | teacher and admin see the result notice |
+| Stop the server with clients attached | every client shows `The server is stopping.` |
+| Start the server again on the same port | clients connect again at once |
+| Connect to a wrong port / `abc` as port / `bad host!` as address | clear messages, no crash |
+| Second server on port 5050 | `This port is already used by another program.` |
+| Disconnect selected / log out / close a client | the server log and list update, the others stay connected |
+
+### Limits
+
+* The hub does not authenticate: it trusts the username and role a client announces. This is acceptable for a course demo.
+* The hub keeps nothing: the database remains the single source of truth.
+* By default only the same computer can connect (`127.0.0.1`).
