@@ -36,6 +36,7 @@ namespace QuizSystem
         private ComboBox cmbSubject;
         private ModernButton btnAnalytics;
         private ModernButton btnReports;
+        private ModernButton btnImport;
 
         private int passedCount = 0;
         private int failedCount = 0;
@@ -218,6 +219,15 @@ namespace QuizSystem
             btnReports.Click += btnReports_Click;
             pnlHeader.Controls.Add(btnReports);
 
+            btnImport = new ModernButton();
+            btnImport.Text = "Import";
+            btnImport.Kind = ButtonKind.Secondary;
+            btnImport.Size = new Size(110, 42);
+            btnImport.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnImport.Location = new Point(btnClose.Left - 360, btnClose.Top);
+            btnImport.Click += btnImport_Click;
+            pnlHeader.Controls.Add(btnImport);
+
             lblFooterHint.Text = "Esc Close     Ctrl+F Search     Ctrl+E Export     Ctrl+G Analytics";
         }
 
@@ -226,6 +236,17 @@ namespace QuizSystem
             OpenAnalytics();
         }
 
+        private void btnImport_Click(object sender, EventArgs e)
+        {
+            // admin: TeacherFilter() is null (any teacher); teacher: only his or her own lines are accepted
+            using (ImportResultsForm form = new ImportResultsForm(TeacherFilter()))
+            {
+                form.ShowDialog(this);
+
+                if (form.ImportedAnything)
+                    RefreshResults();
+            }
+        }
         private void btnReports_Click(object sender, EventArgs e)
         {
             // admin: teacher filter is null (every result); teacher: only his or her own results

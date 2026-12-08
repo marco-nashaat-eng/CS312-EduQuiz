@@ -25,6 +25,7 @@ namespace QuizSystem
             loginForm = login;
             AddStatisticsControls();
             WireEvents();
+            LiveLink.Attach(this, pnlSidebar, new Point(18, 304), RefreshCards, SetStatus);
         }
 
         // New in V8: created in code, so the Designer is not touched

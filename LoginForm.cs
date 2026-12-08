@@ -111,6 +111,7 @@ namespace QuizSystem
                 return;
             }
 
+            LiveLink.CurrentUser = account;
             if (account.Role == "Admin")
             {
                 MainForm main = new MainForm(this);

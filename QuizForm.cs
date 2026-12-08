@@ -397,6 +397,7 @@ namespace QuizSystem
             try
             {
                 AppData.AddResult(result);          // INSERT INTO dbo.Results
+                LiveLink.SendResult(account.Username, quiz.TeacherUsername, quiz.Subject, correctCount, quizQuestions.Count);
             }
             catch (SqlException ex)
             {

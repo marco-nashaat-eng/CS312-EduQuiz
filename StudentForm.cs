@@ -88,6 +88,7 @@ namespace QuizSystem
             this.Controls.Add(pnlHeader);
             this.Controls.Add(pnlFooter);
             this.Controls.Add(pnlSidebar);
+            LiveLink.Attach(this, pnlSidebar, new Point(13, 256), RefreshAll, SetStatus);
 
             tmrClock = new Timer();
             tmrClock.Interval = 1000;

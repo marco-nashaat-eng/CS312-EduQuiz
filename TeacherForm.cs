@@ -71,6 +71,7 @@ namespace QuizSystem
 
             WireEvents();
             this.SizeChanged += TeacherForm_SizeChanged;
+            LiveLink.Attach(this, pnlSidebar, new Point(18, 304), RefreshAll, SetStatus);
         }
 
         private void CreateExtraControls()
@@ -856,7 +857,7 @@ namespace QuizSystem
             }
 
             RefreshAll();
-
+            LiveLink.SendQuizNotice(open, teacherUser, subject);
             if (open)
                 SetStatus("Quiz opened for " + subject);
             else

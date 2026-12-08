@@ -19,6 +19,9 @@ namespace QuizSystem
         private static readonly Dictionary<string, string> nameCache =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        // Only one thread at a time may touch nameCache (a Dictionary is not thread-safe).
+        private static readonly object nameCacheLock = new object();
+
         // ---------- helper: one row of the Users table  ->  one UserAccount ----------
 
         private static UserAccount ReadUser(SqlDataReader r)
@@ -117,7 +120,10 @@ namespace QuizSystem
         // Forget the remembered display names (call it after a name was changed or a user deleted).
         public static void ClearNameCache()
         {
-            nameCache.Clear();
+            lock (nameCacheLock)
+            {
+                nameCache.Clear();
+            }
         }
 
         // ---------- Users: the adapter of the "Manage users" grid ----------
@@ -188,8 +194,14 @@ namespace QuizSystem
         public static string DisplayName(string username)
         {
             string cached;
+            bool found;
 
-            if (nameCache.TryGetValue(username, out cached))
+            lock (nameCacheLock)
+            {
+                found = nameCache.TryGetValue(username, out cached);
+            }
+
+            if (found)
                 return cached;
 
             const string sql = "SELECT FullName FROM dbo.Users WHERE Username = @username";
@@ -207,7 +219,11 @@ namespace QuizSystem
                     if (value == null || value == DBNull.Value)
                         return username;
 
-                    nameCache[username] = (string)value;
+                    lock (nameCacheLock)
+                    {
+                        nameCache[username] = (string)value;
+                    }
+
                     return (string)value;
                 }
             }
