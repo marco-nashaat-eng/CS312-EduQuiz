@@ -52,6 +52,7 @@ namespace QuizSystem
             }
             catch (Exception)
             {
+                // the rollback itself failed (for example the connection was lost): the original error is the one to report
             }
         }
 
